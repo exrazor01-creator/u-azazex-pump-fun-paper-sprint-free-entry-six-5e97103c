@@ -12,9 +12,10 @@ trailing stop, or a short time cap. A probe pacer keeps the run above the
 20-coin guardrail: when the coins traded lag the window's pace it opens a tiny
 0.012 SOL round trip on a liquid coin and sells it as soon as the buy lands.
 
-Risk limits: at most 5 open positions (the harness cap), 0.02 SOL per entry,
-no pyramiding, no single position ever risked past a -20% stop, total exposure
-bounded by the position cap. Everything is deterministic: no clock, no random
+Risk limits: at most 5 open positions (the harness cap), 0.40 SOL per entry
+(the 1%-of-real-reserves size cap sizes most buys far below that), no
+pyramiding and no stacking while a buy is in flight, no single position ever
+risked past a -30% stop, total exposure bounded by the position cap. Everything is deterministic: no clock, no random
 numbers, iteration only over insertion-ordered dicts.
 
 The grader runs this as ``python3 -P -s /bot/main.py`` with PYTHONHASHSEED=0.
@@ -223,6 +224,11 @@ class Bot:
                 if new_entries >= MAX_NEW_ENTRIES_PER_BATCH:
                     break
                 if mint in held or mint in exiting:
+                    continue
+                # Never stack buys on a coin whose buy is still in flight:
+                # one entry per signal, one fixed stake per coin.
+                if any(p.order["side"] == "buy" and p.order["mint"] == mint
+                       for p in state.pending.values()):
                     continue
                 if self.entries.get(mint, 0) >= MAX_ENTRIES_PER_COIN:
                     continue
